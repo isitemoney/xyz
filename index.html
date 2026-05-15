@@ -3,51 +3,237 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>لوحة التحكم | Dashboard</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Daring Money | Professional System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&family=JetBrains+Mono:wght@700&display=swap');
+        body { font-family: 'Tajawal', sans-serif; background-color: #050b1a; color: #e2e8f0; margin: 0; }
+        .hidden { display: none !important; }
+        .glass-card { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .btn-primary { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); transition: all 0.2s ease; }
+        .num-font { font-family: 'JetBrains Mono', monospace; }
+        input, select { background: rgba(30, 41, 59, 0.5) !important; border: 1px solid rgba(71, 85, 105, 0.5) !important; color: white !important; }
+    </style>
 </head>
 <body>
 
-    <!-- واجهة تسجيل الدخول -->
-    <div id="login-container" class="container">
-        <div class="logo">🔐</div>
-        <h2>تسجيل الدخول</h2>
-        <p>الرجاء إدخال البيانات التي استلمتها من المدير</p>
-        <input type="text" id="username" placeholder="اسم المستخدم">
-        <input type="password" id="password" placeholder="كلمة المرور">
-        <button onclick="login()">دخول إلى الحساب</button>
-        <p id="error-msg" class="error">خطأ في اسم المستخدم أو كلمة المرور!</p>
+    <div id="copy-toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-blue-600 text-white px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-500 z-[1000]">
+        <span>✅</span> <span class="text-sm font-bold italic">تم نسخ الرابط بنجاح!</span>
     </div>
 
-    <!-- واجهة الداشبورد -->
-    <div id="dashboard-container" class="container dashboard" style="display: none;">
-        <div class="header">
-            <h3>أهلاً بك، <span id="user-display"></span> ✨</h3>
-            <button class="logout-btn" onclick="logout()">خروج</button>
+    <nav id="nav" class="hidden glass-card sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
+        <div class="flex flex-col text-right">
+            <h1 class="text-xl font-black text-white italic">DARING <span class="text-blue-500">MONEY</span></h1>
+            <p id="user-welcome" class="text-[10px] text-emerald-400 font-bold italic"></p>
         </div>
+        <button onclick="logout()" class="text-xs bg-red-500/10 text-red-500 px-4 py-2 rounded-xl border border-red-500/20 font-bold">خروج</button>
+    </nav>
+
+    <div id="dashboard-section" class="hidden max-w-4xl mx-auto p-4 space-y-6">
         
-        <div class="stats-grid">
-            <div class="card">
-                <span class="icon">🖱️</span>
-                <h4>عدد الضغطات</h4>
-                <p id="clicks">0</p>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="glass-card p-4 rounded-2xl text-center border-b-blue-500/20">
+                <p class="text-blue-400 text-[10px] font-black mb-1">أرباح اليوم</p>
+                <h3 id="stat-today" class="num-font text-xl font-bold">$0.00</h3>
             </div>
-            
-            <div class="card">
-                <span class="icon">💰</span>
-                <h4>الأرباح</h4>
-                <p id="earnings">$0.00</p>
+            <div class="glass-card p-4 rounded-2xl text-center">
+                <p class="text-slate-400 text-[10px] font-black mb-1">إجمالي الأرباح</p>
+                <h3 id="stat-total" class="num-font text-xl font-bold">$0.00</h3>
+            </div>
+            <div class="glass-card p-4 rounded-2xl text-center border-b-emerald-500/40">
+                <p class="text-emerald-400 text-[10px] font-black mb-1 underline">القابل للسحب</p>
+                <h3 id="stat-withdrawable" class="num-font text-xl font-bold text-emerald-400">$0.00</h3>
+            </div>
+            <div class="glass-card p-4 rounded-2xl text-center">
+                <p class="text-purple-400 text-[10px] font-black mb-1">النقرات</p>
+                <h3 id="stat-clicks" class="num-font text-xl font-bold text-white">0</h3>
             </div>
         </div>
 
-        <div class="user-info">
-            <p>حالة الحساب: <span style="color: #27ae60;">نشط</span></p>
+        <div class="glass-card p-6 rounded-[2rem] border-r-4 border-blue-500">
+            <h4 class="font-bold text-xs text-slate-300 mb-2 italic">🔗 رابطك الخاص</h4>
+            <div class="flex bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 p-1">
+                <input type="text" id="ref-link" readonly class="bg-transparent px-3 flex-1 text-[10px] outline-none text-blue-300 font-mono italic">
+                <button onclick="copyRef()" class="btn-primary px-6 py-2 rounded-xl text-xs font-black text-white">نسخ</button>
+            </div>
+        </div>
+
+        <div class="glass-card p-6 rounded-[2rem] border-r-4 border-emerald-500">
+            <h4 class="font-bold text-sm text-emerald-400 mb-6">💰 طلب سحب جديد</h4>
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <select id="w-method" class="w-full p-4 rounded-2xl text-xs font-bold outline-none">
+                        <option value="ZainCash">زين كاش</option>
+                        <option value="AsiaCell">رصيد آسيا</option>
+                        <option value="USDT">USDT (TRC20)</option>
+                    </select>
+                    <input type="text" id="w-account" placeholder="رقم الهاتف أو المحفظة" class="w-full p-4 rounded-2xl text-xs text-right font-bold outline-none">
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="number" id="w-amount" placeholder="المبلغ (الأدنى 7$)" class="w-full p-4 rounded-2xl text-xs text-right font-bold outline-none">
+                    <input type="text" id="w-contact" placeholder="يوزر التليجرام" class="w-full p-4 rounded-2xl text-xs text-right font-bold outline-none">
+                </div>
+                <button onclick="confirmWithdraw()" class="btn-primary w-full py-4 rounded-2xl font-black text-white shadow-lg active:scale-95">تأكيد السحب</button>
+            </div>
+        </div>
+
+        <div class="glass-card p-6 rounded-[2rem]">
+            <h4 class="text-[10px] font-black mb-4 text-slate-500 uppercase tracking-widest italic">📋 سجل السحوبات</h4>
+            <div id="user-withdraw-history" class="space-y-3 text-right">
+                </div>
+        </div>
+
+    </div>
+
+    <div id="auth-section" class="hidden min-h-screen flex items-center justify-center p-4">
+        <div class="glass-card p-8 rounded-[2.5rem] w-full max-w-md text-center border-t-4 border-blue-500">
+            <h2 class="text-3xl font-black text-white italic mb-8">DARING <span class="text-blue-500">MONEY</span></h2>
+            <div class="space-y-4">
+                <input type="text" id="username" placeholder="اسم المستخدم" class="hidden w-full p-4 rounded-2xl outline-none text-sm text-right">
+                <input type="email" id="email" placeholder="البريد الإلكتروني" class="w-full p-4 rounded-2xl outline-none text-sm text-left">
+                <input type="password" id="password" placeholder="كلمة المرور" class="w-full p-4 rounded-2xl outline-none text-sm text-left">
+                <button onclick="handleAuth()" id="auth-btn" class="btn-primary w-full py-4 rounded-2xl font-black text-white">دخول</button>
+                <p onclick="toggleAuthMode()" id="auth-switch" class="text-slate-500 text-xs font-bold cursor-pointer underline mt-4">سجل حساب جديد</p>
+            </div>
         </div>
     </div>
 
-    <!-- مكتبات Firebase -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
-    <script src="script.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCnkJf-6sAeRJpm34yXLmklLwSxM-GJvUc",
+            authDomain: "my-dash-c78e3.firebaseapp.com",
+            databaseURL: "https://my-dash-c78e3-default-rtdb.firebaseio.com",
+            projectId: "my-dash-c78e3",
+            storageBucket: "my-dash-c78e3.firebasestorage.app",
+            messagingSenderId: "137154835768",
+            appId: "1:137154835768:web:7f396782de1300f9bdfdcd"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const auth = firebase.auth();
+
+        let currentUserData = null;
+        let isLoginMode = true;
+
+        // --- نظام التصفير الساعة 3 فجراً ---
+        function checkAndResetDaily(uid, data) {
+            const now = new Date();
+            const lastReset = new Date(data.lastResetDate || 0);
+            
+            // تحديد موعد التصفير القادم (اليوم الساعة 3 فجراً)
+            let resetTime = new Date();
+            resetTime.setHours(3, 0, 0, 0);
+
+            // إذا دخلنا يوم جديد والوقت عبر الساعة 3
+            if (now > resetTime && lastReset < resetTime) {
+                const todayProfit = data.todayBalance || 0;
+                db.ref('users/' + uid).update({
+                    todayBalance: 0,
+                    withdrawableBalance: Number(((data.withdrawableBalance || 0) + todayProfit).toFixed(2)),
+                    lastResetDate: now.getTime()
+                });
+            }
+        }
+
+        function loadData(user) {
+            db.ref('users/' + user.uid).on('value', snap => {
+                const d = snap.val(); if (!d) return;
+                currentUserData = d;
+                checkAndResetDaily(user.uid, d); // فحص التصفير عند كل تحديث
+
+                document.getElementById('stat-today').innerText = `$${(d.todayBalance || 0).toFixed(2)}`;
+                document.getElementById('stat-total').innerText = `$${(d.totalBalance || 0).toFixed(2)}`;
+                document.getElementById('stat-withdrawable').innerText = `$${(d.withdrawableBalance || 0).toFixed(2)}`;
+                document.getElementById('stat-clicks').innerText = d.clicks || 0;
+                document.getElementById('user-welcome').innerText = d.username;
+                document.getElementById('ref-link').value = window.location.origin + window.location.pathname + "?id=" + user.uid;
+            });
+
+            // سجل السحوبات المطور
+            db.ref('withdrawals').orderByChild('uid').equalTo(user.uid).on('value', snap => {
+                const list = document.getElementById('user-withdraw-history');
+                const data = snap.val(); list.innerHTML = "";
+                if (!data) {
+                    list.innerHTML = "<p class='text-[9px] text-slate-600 text-center py-4'>لا توجد طلبات سحب.</p>";
+                    return;
+                }
+                Object.keys(data).reverse().forEach(id => {
+                    const w = data[id];
+                    const statusText = w.status === 'paid' ? 'تم الدفع ✅' : 'قيد الانتظار ⏳';
+                    const statusColor = w.status === 'paid' ? 'text-emerald-400' : 'text-amber-400';
+                    list.innerHTML += `
+                        <div class="flex justify-between items-center glass-card p-4 rounded-xl border border-slate-800">
+                            <div>
+                                <p class="num-font font-bold text-white text-sm">$${w.amount.toFixed(2)}</p>
+                                <p class="text-[9px] text-slate-500 font-bold">${w.method} | ${new Date(w.timestamp).toLocaleDateString('ar-EG')}</p>
+                            </div>
+                            <div class="text-[10px] font-black ${statusColor} italic underline uppercase">${statusText}</div>
+                        </div>`;
+                });
+            });
+        }
+
+        function confirmWithdraw() {
+            const amount = parseFloat(document.getElementById('w-amount').value);
+            const method = document.getElementById('w-method').value;
+            const account = document.getElementById('w-account').value;
+            const contact = document.getElementById('w-contact').value;
+
+            if (amount < 7 || isNaN(amount)) return alert("الحد الأدنى للسحب هو 7$");
+            if (amount > (currentUserData.withdrawableBalance || 0)) return alert("رصيدك القابل للسحب غير كافٍ.");
+            
+            db.ref('users/' + auth.currentUser.uid).transaction(d => {
+                if (d) d.withdrawableBalance = Number((d.withdrawableBalance - amount).toFixed(2));
+                return d;
+            }).then(() => {
+                db.ref('withdrawals').push({
+                    uid: auth.currentUser.uid, amount, method, account, contact, status: 'pending', timestamp: Date.now()
+                });
+                alert("✅ تم إرسال طلب السحب!\nيرجى الانتظار من 24-72 ساعة لتأكيد الدفع.");
+            });
+        }
+
+        // --- باقي الوظائف (نسخ، دخول، خروج) ---
+        function copyRef() {
+            const el = document.getElementById('ref-link'); el.select(); document.execCommand('copy');
+            const t = document.getElementById('copy-toast'); t.classList.remove('translate-y-20', 'opacity-0');
+            t.classList.add('translate-y-0', 'opacity-100');
+            setTimeout(() => { t.classList.remove('translate-y-0', 'opacity-100'); t.classList.add('translate-y-20', 'opacity-0'); }, 3000);
+        }
+
+        auth.onAuthStateChanged(u => {
+            if (u) { showUI('dashboard-section'); loadData(u); }
+            else { showUI('auth-section'); }
+        });
+
+        async function handleAuth() {
+            const e = document.getElementById('email').value, p = document.getElementById('password').value, n = document.getElementById('username').value;
+            try {
+                if (isLoginMode) await auth.signInWithEmailAndPassword(e, p);
+                else {
+                    const r = await auth.createUserWithEmailAndPassword(e, p);
+                    await db.ref('users/' + r.user.uid).set({ username: n, email: e, clicks: 0, todayBalance: 0, totalBalance: 0, withdrawableBalance: 0, lastResetDate: Date.now() });
+                }
+            } catch (err) { alert(err.message); }
+        }
+
+        function toggleAuthMode() {
+            isLoginMode = !isLoginMode;
+            document.getElementById('username').classList.toggle('hidden', isLoginMode);
+            document.getElementById('auth-btn').innerText = isLoginMode ? "دخول" : "إنشاء حساب";
+        }
+
+        function showUI(id) {
+            document.querySelectorAll('#auth-section, #dashboard-section, #nav').forEach(el => el.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            if (id === 'dashboard-section') document.getElementById('nav').classList.remove('hidden');
+        }
+
+        function logout() { auth.signOut(); }
+
+    </script>
 </body>
 </html>
